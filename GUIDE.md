@@ -78,4 +78,4 @@ Fix and re-render the sheet until clean. Then after finish.sh, pull 6 frames fro
 - **Category:** Education (27). Not made for kids.
 - **Thumbnail:** `render.mjs frame … "thumb=<t>&l1=..&l2=..&teaser=.."` at the payoff moment; 2 short lines (question; last line yellow),
   teaser 2–3 words in capitals that doesn't give the answer away ("NOT EVEN CLOSE"). Look at it; pick another t if the overlay hides the key object.
-- Post slots: three a day — **17:30 IST** (daily job, runs 10:17 IST, same day), **05:30 IST** (second job, runs 14:17 IST, posts the next morning) and **23:30 IST** (third job, runs 18:17 IST, same night) — `--slot-ist "<IST date> 17:30"`, `"<IST date> 05:30"` or `"<IST date> 23:30"`.
+- Post slots: four a day — **05:30 IST** (second job, runs 14:17 IST the day before), **11:30 IST** (fourth job, runs 06:17 IST, same day), **17:30 IST** (daily job, runs 10:17 IST, same day) and **23:30 IST** (third job, runs 18:17 IST, same day) — `--slot-ist "<IST date> HH:MM"` with one of those times.
