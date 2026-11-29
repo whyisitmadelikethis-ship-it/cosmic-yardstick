@@ -1,6 +1,6 @@
 # The Cosmic Yardstick — automated Shorts
 
-Two true-scale science Shorts a day, made entirely in code and posted at **05:30 IST** (7:00 pm US Eastern the evening before) and **17:30 IST** (7:00 am US Eastern).
+Three true-scale science Shorts a day, made entirely in code and posted at **05:30 IST** (7:00 pm US Eastern the evening before), **17:30 IST** (7:00 am US Eastern) and **23:30 IST** (1:00 pm US Eastern).
 
 ```
 daily scheduled task (Claude, cloud)                Google Apps Script (channel's Google account, hourly)

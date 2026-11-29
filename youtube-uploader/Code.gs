@@ -5,7 +5,7 @@
  *   1. lists GitHub branches named queue/<ID> in whyisitmadelikethis-ship-it/cosmic-yardstick
  *      (each one is pushed by the daily generation job and holds meta.json + the .mp4 + the thumbnail),
  *   2. CHECKS that it is signed in to the channel "The Cosmic Yardstick" (stops and uploads nothing otherwise),
- *   3. uploads the video, scheduled for its slot (05:30 or 17:30 IST; the next free slot if that has passed or is taken),
+ *   3. uploads the video, scheduled for its slot (05:30, 17:30 or 23:30 IST; the next free slot if that has passed or is taken),
  *   4. sets the thumbnail, keeps a backup copy of both files in Google Drive,
  *   5. fills in the video's row in the tracker sheet, writes upload-results/<ID>.json on main, deletes the branch,
  *   6. refreshes views / likes / comments / status for every video in the sheet.
@@ -21,8 +21,8 @@ const CFG = {
   QUEUE_PREFIX: 'queue/',
   RESULTS_DIR: 'upload-results',
   CHANNEL_TITLE: 'The Cosmic Yardstick',       // the only channel this script will ever upload to
-  POST_TIMES_IST: ['05:30', '17:30'],           // two Shorts a day, India time (05:30 = 19:00 US Eastern the evening before; 17:30 = 07:00 ET, winter)
-  UPLOADER_VERSION: 2,
+  POST_TIMES_IST: ['05:30', '17:30', '23:30'],  // three Shorts a day, India time (05:30 = 19:00 US Eastern the evening before; 17:30 = 07:00 ET; 23:30 = 13:00 ET, winter)
+  UPLOADER_VERSION: 3,
   MIN_LEAD_MINUTES: 30,
   MAX_ATTEMPTS: 3,
   TIME_BUDGET_MS: 4.5 * 60 * 1000,
@@ -248,7 +248,7 @@ function applyPendingThumbnails_() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Slots: 05:30 and 17:30 IST every day (two Shorts a day)            */
+/* Slots: 05:30, 17:30 and 23:30 IST every day (three Shorts a day)  */
 /* ------------------------------------------------------------------ */
 
 function istAt_(ymd, hm) { return new Date(ymd + 'T' + hm + ':00+05:30'); }   // India has no daylight saving
@@ -256,7 +256,7 @@ function takenSlots_() { const now = Date.now(); const l = JSON.parse(PROPS.getP
 function reserveSlot_(d) { const l = takenSlots_(); l.push(d.getTime()); PROPS.setProperty('takenSlots', JSON.stringify(l)); }
 function dayIST_(t) { return Utilities.formatDate(new Date(t), 'Asia/Calcutta', 'yyyy-MM-dd'); }
 function pickSlot_(planned) {
-  // A slot is one exact time (05:30 or 17:30 IST). Each time holds at most one Short.
+  // A slot is one exact time (05:30, 17:30 or 23:30 IST). Each time holds at most one Short.
   const earliest = Date.now() + CFG.MIN_LEAD_MINUTES * 60000, taken = takenSlots_();
   const p = new Date(planned).getTime();
   if (!isNaN(p) && p >= earliest && taken.indexOf(p) === -1) return new Date(p);

@@ -5,7 +5,7 @@ Pushes ONE orphan branch  queue/<ID>  to cosmic-yardstick containing:
     meta.json, <video>.mp4, <thumbnail>.jpg (optional)
 The Apps Script picks it up within the hour, schedules it on YouTube, writes
 upload-results/<ID>.json on main and deletes the branch. main is never touched here.
-The slot is given in India time with --slot-ist (the channel posts at 05:30 and 17:30 IST), or in US Eastern with --slot-et.
+The slot is given in India time with --slot-ist (the channel posts at 05:30, 17:30 and 23:30 IST), or in US Eastern with --slot-et.
 
 Example:
   python3 tools/enqueue.py --id 2026-11-27 --video renders/x.mp4 --thumb x-thumbnail.jpg \
@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--description", default="")
     ap.add_argument("--tags", default="", help="comma separated")
     ap.add_argument("--category", default="27", help='e.g. "Education (27)" or "27"')
-    ap.add_argument("--slot-ist", help='"YYYY-MM-DD HH:MM" India time (the channel posts at 05:30 and 17:30 IST)')
+    ap.add_argument("--slot-ist", help='"YYYY-MM-DD HH:MM" India time (the channel posts at 05:30, 17:30 and 23:30 IST)')
     ap.add_argument("--slot-et", help='"YYYY-MM-DD HH:MM" US Eastern (alternative to --slot-ist)')
     ap.add_argument("--topic", default="")
     ap.add_argument("--length", default="")
