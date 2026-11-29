@@ -142,6 +142,7 @@ function processQueue() {
   if (!lock.tryLock(5000)) { Logger.log('Another run is busy; skipping.'); return; }
   const started = Date.now();
   try {
+    try { reportVersion_(); } catch (e) { Logger.log('Version report failed: ' + e.message); }
     const branches = listQueueBranches_();
     Logger.log(branches.length + ' video(s) in the queue.');
     if (branches.length) {
@@ -157,6 +158,14 @@ function processQueue() {
     }
     try { syncStats(); } catch (e) { Logger.log('Stats sync failed: ' + e.message); }
   } finally { lock.releaseLock(); }
+}
+
+/** Writes upload-results/uploader-version.json once per new version, so the generation jobs can see which uploader is live. */
+function reportVersion_() {
+  if (PROPS.getProperty('reportedVersion') === String(CFG.UPLOADER_VERSION)) return;
+  writeResult_('uploader-version', { id: 'uploader-version', status: 'version ' + CFG.UPLOADER_VERSION, uploaderVersion: CFG.UPLOADER_VERSION,
+    postTimesIST: CFG.POST_TIMES_IST, processedAt: nowIST_() });
+  PROPS.setProperty('reportedVersion', String(CFG.UPLOADER_VERSION));
 }
 
 /** Shows what is queued, without uploading anything. */
