@@ -22,7 +22,8 @@ const CFG = {
   RESULTS_DIR: 'upload-results',
   CHANNEL_TITLE: 'The Cosmic Yardstick',       // the only channel this script will ever upload to
   POST_TIMES_IST: ['05:30', '11:30', '17:30', '23:30'],  // four Shorts a day, every 6 h, India time (05:30 = 19:00 US Eastern the evening before; 11:30 = 01:00 ET; 17:30 = 07:00 ET; 23:30 = 13:00 ET, winter)
-  UPLOADER_VERSION: 4,
+  UPLOADER_VERSION: 5,
+  THUMBFIX_PREFIX: 'thumbfix/',                  // kept copy of a queue branch, used to set the thumbnail again once YouTube has processed the video
   MIN_LEAD_MINUTES: 30,
   MAX_ATTEMPTS: 3,
   TIME_BUDGET_MS: 4.5 * 60 * 1000,
@@ -149,15 +150,52 @@ function processQueue() {
       try { assertChannel_(); }
       catch (e) { Logger.log(e.message); branches.forEach(b => noteInSheet_(b.substring(CFG.QUEUE_PREFIX.length), 'upload blocked', e.message)); return; }
       applyPendingThumbnails_();
+      try { applyThumbFixes_(); } catch (e) { Logger.log('Thumbnail fixes failed: ' + e.message); }
       for (const b of branches) {
         if (Date.now() - started > CFG.TIME_BUDGET_MS) { Logger.log('Time budget used; the rest waits for the next run.'); break; }
         processOne_(b);
       }
     } else {
       applyPendingThumbnails_();
+      try { assertChannel_(); applyThumbFixes_(); } catch (e) { Logger.log('Thumbnail fixes skipped: ' + e.message); }
     }
     try { syncStats(); } catch (e) { Logger.log('Stats sync failed: ' + e.message); }
   } finally { lock.releaseLock(); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Thumbnails, second pass (no Google Drive needed)                    */
+/* YouTube often replaces a thumbnail that is set while the video is   */
+/* still processing. So the queue commit is kept as thumbfix/<ID>, and */
+/* once YouTube says processing has succeeded the thumbnail is set     */
+/* again from it, and the thumbfix branch is deleted.                  */
+/* ------------------------------------------------------------------ */
+function keepForThumbnail_(id, branch) {
+  const sha = ghJson_('get', 'git/ref/heads/' + encPath_(branch)).object.sha;
+  const r = gh_('post', 'git/refs', { ref: 'refs/heads/' + CFG.THUMBFIX_PREFIX + id, sha: sha });
+  if (r.getResponseCode() >= 300 && r.getResponseCode() !== 422) throw new Error('create ref → ' + r.getResponseCode());
+}
+function applyThumbFixes_() {
+  const refs = ghJson_('get', 'git/matching-refs/heads/' + CFG.THUMBFIX_PREFIX).map(r => r.ref.replace('refs/heads/', ''));
+  refs.forEach(b => {
+    const id = b.substring(CFG.THUMBFIX_PREFIX.length), key = 'thumbfix:' + id, tries = Number(PROPS.getProperty(key) || 0);
+    try {
+      const res = JSON.parse(ghRawText_(CFG.RESULTS_DIR + '/' + id + '.json', CFG.MAIN)), vid = res.youtubeId;
+      if (!vid) throw new Error('no youtubeId in upload result');
+      const v = ytJson_('get', 'videos?part=processingDetails&id=' + vid), x = v.items && v.items[0];
+      if (!x) throw new Error('video ' + vid + ' not found on YouTube');
+      const ps = x.processingDetails && x.processingDetails.processingStatus;
+      if (ps && ps !== 'succeeded') throw new Error('still processing (' + ps + ')');
+      const meta = JSON.parse(ghRawText_('meta.json', b));
+      ytSetThumbnail_(vid, ghRawBlob_(meta.thumbnail, b));
+      Logger.log(id + ': thumbnail set again after processing (' + vid + ')');
+      ghDeleteBranch_(b); PROPS.deleteProperty(key);
+    } catch (e) {
+      Logger.log(id + ': thumbnail fix waiting — ' + e.message);
+      if (tries + 1 >= 24) { Logger.log(id + ': giving up on thumbnail fix'); try { ghDeleteBranch_(b); } catch (e2) {} PROPS.deleteProperty(key); }
+      else PROPS.setProperty(key, String(tries + 1));
+    }
+  });
 }
 
 /** Writes upload-results/uploader-version.json once per new version, so the generation jobs can see which uploader is live. */
@@ -187,7 +225,9 @@ function processOne_(branch) {
   try {
     const r = uploadAndSchedule_(id, meta);
     try { logToSheet_(r); r.sheet = 'logged'; } catch (e) { r.sheet = 'not logged: ' + String(e.message).slice(0, 200); }
-    writeResult_(id, r); ghDeleteBranch_(branch); PROPS.deleteProperty(key);
+    writeResult_(id, r);
+    if (meta.thumbnail) { try { keepForThumbnail_(id, branch); } catch (e) { Logger.log(id + ': could not keep thumbfix copy: ' + e.message); } }
+    ghDeleteBranch_(branch); PROPS.deleteProperty(key);
     Logger.log(id + ': done → ' + r.url + ' at ' + r.publishAtET + ' ET');
   } catch (e) {
     const n = attempts + 1; PROPS.setProperty(key, String(n));
